@@ -173,3 +173,12 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);border-
 .sheet.add .amt{padding:6px 0 4px}.sheet.add .amt-v{font-size:46px}
 .sheet.add .pad-k button{height:48px;font-size:22px}
 .sheet.add .btnrow{margin-top:10px}
+
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+input:focus-visible,select:focus-visible{outline:0}
+.cdot{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+@supports (background:color-mix(in srgb,red 10%,transparent)){.cdot{background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}}
+.cat.on{background:rgba(0,229,255,.16)}
+@supports (background:color-mix(in srgb,red 10%,transparent)){.cat.on{background:color-mix(in srgb,var(--c) 20%,transparent)}}
+.sheet.full{height:100vh}.sheet.add{height:min(96vh,800px)}
+@supports (height:100dvh){.sheet.full{height:100dvh}.sheet.add{height:min(96dvh,800px)}}

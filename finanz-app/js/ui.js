@@ -18,7 +18,7 @@ function toast(msg, opt = {}) {
 function openSheet(html, opt = {}) {
   const el = document.createElement('div');
   el.className = 'sheet-wrap';
-  el.innerHTML = `<div class="scrim"></div><div class="sheet ${opt.cls || ''}" role="dialog"><div class="grab"></div><div class="sheet-body">${html}</div></div>`;
+  el.innerHTML = `<div class="scrim"></div><div class="sheet ${opt.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div><div class="sheet-body">${html}</div></div>`;
   $('#sheets').appendChild(el);
   requestAnimationFrame(() => el.classList.add('open'));
   el.close = () => { el.classList.remove('open'); el.closed = true; setTimeout(() => { el.remove(); opt.onClose && opt.onClose(); }, 240); };

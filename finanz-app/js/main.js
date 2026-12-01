@@ -18,7 +18,8 @@ const App = {
     App.rerender();
   },
   start() {
-    applyRecurring();
+    this.rerender();
+    if (!sync.cfg() || !sync.cfg().session) applyRecurring();
     this.rerender();
     if (!S.onboarded && !S.tx.length && !S.rec.length) openOnboarding();
     else congratulate();
@@ -70,7 +71,9 @@ document.addEventListener('click', e => {
 load();
 sync.set(sync.cfg() && sync.cfg().session ? 'ok' : 'off');
 App.start();
-sync.run().then(() => { applyRecurring(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { applyRecurring(); App.rerender(); sync.run(); } });
+sync.run().then(() => { if (applyRecurring()) App.rerender(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync.run().then(() => { applyRecurring(); App.rerender(); }); });
 window.addEventListener('online', () => sync.run());
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { /* offline-Cache optional */ });
+
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role=button][data-act]')) { e.preventDefault(); e.target.click(); } });

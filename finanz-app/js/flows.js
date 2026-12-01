@@ -29,7 +29,7 @@ function openAdd(tx, pre = {}) {
     el.querySelector('.amt').classList.toggle('inc', st.type === 'inc');
     const cats = recentCats(st.type);
     if (st.cat && !cats.some(c => c.id === st.cat)) st.cat = null;
-    $('#a-cats', el).innerHTML = cats.map(c => `<button class="cat ${st.cat === c.id ? 'on' : ''}" data-c="${c.id}" style="--c:${c.color}"><span>${c.icon}</span><small>${esc(c.name)}</small></button>`).join('');
+    $('#a-cats', el).innerHTML = cats.map(c => `<button class="cat ${st.cat === c.id ? 'on' : ''}" data-c="${esc(c.id)}" style="--c:${esc(c.color)}"><span>${esc(c.icon)}</span><small>${esc(c.name)}</small></button>`).join('');
   };
   const drawAccs = () => { $('#a-accs', el).innerHTML = S.accounts.map(a => `<button class="chip btn-chip ${st.acc === a.id ? 'on' : ''}" data-a="${a.id}">${esc(a.name)}</button>`).join(''); };
   drawAmt(); drawType(); drawAccs();
@@ -51,6 +51,8 @@ function openAdd(tx, pre = {}) {
     const date = $('#a-date', el).value || today();
     const note = $('#a-note', el).value.trim();
     if (tx) {
+      tx = S.tx.find(x => x.id === tx.id);
+      if (!tx) { el.close(); return toast('Eintrag existiert nicht mehr (Sync?)', { tone: 'warn' }); }
       if (note && tx.cat !== catId) S.settings.learn[learnKey(note)] = catId;
       Object.assign(tx, { type: st.type, amt, cat: catId, acc: st.acc, date, note });
     } else S.tx.push({ id: uid(), type: st.type, amt, cat: catId, acc: st.acc, date, note });
@@ -91,7 +93,8 @@ function afterAdd(catId, type, date) {
     if (sp > b) { toast(`Budget «${name}» überschritten (${chf0(sp - b)} drüber)`, { tone: 'warn', ms: 4000 }); return; }
     if (sp >= b * 0.8) { toast(`Achtung: ${pct(sp / b * 100)} vom Budget «${name}» verbraucht`, { tone: 'warn', ms: 4000 }); return; }
   }
-  if ([3, 7, 14, 30, 50, 100].includes(st) && S.entryDays[S.entryDays.length - 1] === today() && !S.settings['st' + st + today()]) toast(`🔥 ${st} Tage Streak! Weiter so.`, { tone: 'win' });
+  const sk = 'st' + st + '_' + today();
+  if ([3, 7, 14, 30, 50, 100].includes(st) && !S.settings[sk]) { S.settings[sk] = 1; persistRaw(); toast(`🔥 ${st} Tage Streak! Weiter so.`, { tone: 'win' }); }
   else toast('Gespeichert ✓');
 }
 
@@ -114,7 +117,7 @@ function learnKey(desc) {
 const field = (label, input, cls = '') => `<label class="f ${cls}">${label}${input}</label>`;
 const ICONS = ['🎯', '📱', '💻', '🎮', '🎧', '✈️', '🏖️', '🚗', '🛴', '🏍️', '👟', '⚽', '🎸', '📷', '🏠', '🛟', '🎓', '🎁', '💍', '💰'];
 const COLORS = ['#00e5ff', '#19f5c6', '#26de81', '#ffd23f', '#ff9f43', '#ff6b81', '#ff2d95', '#a55eea', '#45aaf2', '#8395c4'];
-const catOpts = (type, sel) => S.cats.filter(c => c.type === type).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('');
+const catOpts = (type, sel) => S.cats.filter(c => c.type === type).map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('');
 const accOpts = sel => S.accounts.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
 const val = (el, s) => $(s, el).value;
 function numVal(el, s) { return parseAmt(val(el, s)); }
@@ -347,7 +350,7 @@ function openSettings() {
     if (b.id === 'x-json') download(`finanzen-backup-${today()}.json`, JSON.stringify(S, null, 2), 'application/json');
     if (b.id === 'x-csv') exportCsv();
     if (b.id === 'x-imp') $('#x-file', el).click();
-    if (b.id === 'x-reset' && confirm('Wirklich ALLE Daten auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden (exportiere vorher ein Backup).')) {
+    if (b.id === 'x-reset' && confirm('Wirklich ALLE Daten löschen' + (sync.cfg() && sync.cfg().session ? ' – auch die Sicherung in deinem Cloud-Konto und auf deinen anderen Geräten' : ' auf diesem Gerät') + '? Das kann nicht rückgängig gemacht werden (exportiere vorher ein Backup).')) {
       const cfg = sync.cfg(); S = defState(); save(); if (cfg) { /* Konto bleibt verbunden, Cloud-Stand wird überschrieben */ } el.close(); App.start();
     }
     if (b.dataset.sync) await syncAction(b.dataset.sync, el);

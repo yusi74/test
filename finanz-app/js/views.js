@@ -3,7 +3,7 @@ const UI = { tab: 'overview', month: curYM(), wsub: 'portfolio', filter: 'all', 
 const TITLES = { overview: 'Übersicht', tx: 'Umsätze', budget: 'Budget', goals: 'Sparziele', wealth: 'Vermögen' };
 
 const empty = (icon, title, text, btn) => `<div class="empty"><div class="empty-i">${icon}</div><b>${title}</b><p>${text}</p>${btn || ''}</div>`;
-const catDot = c => `<span class="cdot" style="--c:${c.color}">${c.icon}</span>`;
+const catDot = c => `<span class="cdot" style="--c:${esc(c.color)}">${esc(c.icon)}</span>`;
 
 /* ===================== ÜBERSICHT ===================== */
 function viewOverview() {
@@ -24,13 +24,13 @@ function viewOverview() {
     <div class="balrow ${s.inc - s.exp >= 0 ? 'pos' : 'neg'}">Bilanz ${s.inc - s.exp >= 0 ? '+' : ''}${chf(s.inc - s.exp, 0)}</div></section>`;
 
   const qcol = q === null ? 'var(--muted)' : q >= tgt ? 'var(--cyan)' : q >= 0 ? 'var(--yellow)' : 'var(--magenta)';
-  h += `<section class="card quote" data-act="tab" data-tab="wealth" data-sub="quote">
+  h += `<section class="card quote" role="button" tabindex="0" data-act="tab" data-tab="wealth" data-sub="quote">
     ${ring(q === null ? 0 : q / 100, { size: 132, thick: 13, color: qcol, inner: `<div class="q-n" style="color:${qcol}">${q === null ? '–' : cnt(Math.max(-99, q), 'pct')}</div><div class="q-l">Sparquote</div>` })}
     <div class="quote-t"><div class="lbl">Sparquote ${MONTHS[+m.slice(5) - 1]}</div>
       <p>${q === null ? 'Sobald du Einnahmen eingetragen hast, siehst du hier, wie viel du sparst.' : `Du hast <b>${chf0(Math.max(0, s.saved))}</b> gespart. Ziel: <b>${tgt} %</b>.`}</p>
       <div class="chips">${st > 0 ? `<span class="chip fire">🔥 ${st} ${st === 1 ? 'Tag' : 'Tage'} Streak</span>` : '<span class="chip">Trag heute etwas ein → Streak starten</span>'}</div></div></section>`;
 
-  const by = spentByCat(m), items = Object.entries(by).map(([k, v]) => ({ k, v, color: catById(k).color })).sort((a, b) => b.v - a.v);
+  const by = spentByCat(m), items = Object.entries(by).map(([k, v]) => ({ k, v, color: esc(catById(k).color) })).sort((a, b) => b.v - a.v);
   const sp = items.reduce((a, x) => a + x.v, 0);
   h += `<section class="card"><div class="row-h"><b>Ausgaben nach Kategorie</b></div>`;
   if (!items.length) h += `<p class="muted pad">Noch keine Ausgaben in diesem Monat.</p>`;
@@ -118,7 +118,7 @@ function viewGoals() {
     const sv = goalSaved(g), p = g.target > 0 ? sv / g.target : 0, n = goalNeed(g);
     const done = sv >= g.target;
     const late = g.date.slice(0, 7) < curYM();
-    h += `<section class="card goal ${done ? 'done' : ''}"><div class="goal-top" data-act="goal" data-id="${g.id}">
+    h += `<section class="card goal ${done ? 'done' : ''}"><div class="goal-top" role="button" tabindex="0" data-act="goal" data-id="${g.id}">
       ${ring(p, { size: 96, thick: 10, color: done ? 'var(--green)' : 'var(--cyan)', inner: `<span class="gi">${esc(g.icon)}</span>` })}
       <div class="goal-m"><b>${esc(g.name)}</b><div class="num">${chf0(sv)} <small>/ ${chf0(g.target)}</small></div><small class="muted">${pct(p * 100)} · bis ${g.date.split('-').reverse().join('.')}</small></div></div>
       <p class="goal-need">${done ? '🎉 Ziel erreicht!' : late ? `Wunschdatum ist vorbei – noch <b>${chf0(n.left)}</b> fehlen.` : `Du musst <b>${chf0(Math.ceil(n.perMonth))} pro Monat</b> sparen, um dein Ziel bis ${new Date(g.date + 'T12:00:00').getDate()}. ${MONTHS[+g.date.slice(5, 7) - 1]} ${g.date.slice(0, 4)} zu erreichen.`}</p>
@@ -174,7 +174,8 @@ function updateCalc() {
 function wQuote() {
   const ms = lastMonths(12), qs = ms.map(m => { const q = quote(sums(m)); return q === null ? null : q; });
   const have = qs.filter(q => q !== null), cur = quote(sums(curYM())), tgt = S.settings.saveTarget;
-  const avg = have.length ? have.reduce((a, b) => a + b, 0) / have.length : null;
+  const sI2 = ms.reduce((a, m) => a + Math.max(0, sums(m).inc), 0), sS = ms.reduce((a, m) => { const x = sums(m); return a + (x.inc > 0 ? x.saved : 0); }, 0);
+  const avg = have.length && sI2 > 0 ? sS / sI2 * 100 : null;
   let h = `<section class="card"><div class="row-h"><b>Sparquote</b><span class="muted">Ziel ${tgt} %</span></div>
     <div class="split"><div><span>Dieser Monat</span><b>${cur === null ? '–' : pct(cur)}</b></div><div><span>Ø 12 Monate</span><b>${avg === null ? '–' : pct(avg)}</b></div></div>
     ${have.length < 2 ? '<p class="muted pad">Der Verlauf erscheint, sobald du in mindestens zwei Monaten Einnahmen eingetragen hast.</p>' : lineChart([{ pts: qs.map(q => q === null ? 0 : Math.max(-50, Math.min(100, q))), color: '#00e5ff', area: true }], ms.map(m => MON[+m.slice(5) - 1]), { target: tgt, fmt: v => Math.round(v) + '%' })}

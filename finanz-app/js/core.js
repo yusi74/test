@@ -59,17 +59,52 @@ function defState() {
 /* ---------- Speicher ---------- */
 const KEY = 'finanz.v1';
 let S = defState();
+const HEX = /^#[0-9a-f]{3,8}$/i, IDRE = /^[\w-]{1,40}$/, DATE = /^\d{4}-\d{2}-\d{2}$/, YM = /^\d{4}-\d{2}$/;
+/** Macht beliebige (importierte/Cloud-)Daten sicher und vollständig. */
 function normalize(o) {
-  const d = defState();
-  const s = Object.assign(d, o || {});
-  s.settings = Object.assign(d.settings, (o && o.settings) || {});
+  o = o && typeof o === 'object' ? o : {};
+  const d = defState(), s = Object.assign(d, o);
+  s.settings = Object.assign(defState().settings, o.settings && typeof o.settings === 'object' ? o.settings : {});
+  const arr = x => (Array.isArray(x) ? x.filter(i => i && typeof i === 'object') : []);
+  const str = (x, n = 60) => String(x ?? '').slice(0, n);
+  const num0 = x => (isFinite(+x) ? +x : 0);
+  s.updated = num0(o.updated);
+  s.accounts = arr(o.accounts).filter(a => IDRE.test(a.id)).map(a => ({ id: a.id, name: str(a.name, 20) || 'Konto', start: num0(a.start) }));
+  if (!s.accounts.length) s.accounts = defState().accounts;
+  s.cats = arr(o.cats).filter(c => IDRE.test(c.id) && (c.type === 'exp' || c.type === 'inc'))
+    .map(c => ({ id: c.id, name: str(c.name, 30) || 'Kategorie', icon: str(c.icon, 8) || '🏷️', color: HEX.test(c.color) ? c.color : '#8395c4', type: c.type }));
+  if (!s.cats.length) s.cats = JSON.parse(JSON.stringify(DEF_CATS));
+  s.tx = arr(o.tx).filter(t => IDRE.test(t.id) && DATE.test(t.date) && +t.amt > 0 && isFinite(+t.amt) && (t.type === 'exp' || t.type === 'inc'))
+    .map(t => { const r = { id: t.id, date: t.date, amt: +t.amt, type: t.type, cat: str(t.cat, 40), acc: str(t.acc, 40), note: str(t.note, 90) }; if (t.goal) r.goal = str(t.goal, 40); if (t.rec) r.rec = str(t.rec, 40); if (t.hash) r.hash = str(t.hash, 200); return r; });
+  s.rec = arr(o.rec).filter(r => IDRE.test(r.id) && +r.amt > 0 && (r.type === 'exp' || r.type === 'inc'))
+    .map(r => ({ id: r.id, name: str(r.name, 40), amt: +r.amt, type: r.type, cat: str(r.cat, 40), acc: str(r.acc, 40), day: Math.min(31, Math.max(1, Math.round(num0(r.day)) || 1)), last: YM.test(r.last) ? r.last : addMonths(curYM(), -1) }));
+  s.goals = arr(o.goals).filter(g => IDRE.test(g.id) && +g.target > 0 && DATE.test(g.date)).map(g => ({ id: g.id, name: str(g.name, 40), target: +g.target, date: g.date, icon: str(g.icon, 8) || '🎯' }));
+  s.assets = arr(o.assets).filter(a => IDRE.test(a.id)).map(a => ({ id: a.id, name: str(a.name, 40), kind: KINDS[a.kind] ? a.kind : 'sonst', hist: arr(a.hist).filter(h => DATE.test(h.d) && isFinite(+h.v)).map(h => ({ d: h.d, v: +h.v })).sort((x, y) => x.d.localeCompare(y.d)) }));
+  s.budgets = {}; if (o.budgets && typeof o.budgets === 'object') for (const k in o.budgets) if (+o.budgets[k] > 0 && isFinite(+o.budgets[k])) s.budgets[k] = +o.budgets[k];
+  s.entryDays = Array.isArray(o.entryDays) ? o.entryDays.filter(x => typeof x === 'string' && DATE.test(x)) : [];
+  s.settings.mapping = s.settings.mapping && typeof s.settings.mapping === 'object' ? s.settings.mapping : {};
+  s.settings.learn = s.settings.learn && typeof s.settings.learn === 'object' ? s.settings.learn : {};
+  s.settings.congrats = s.settings.congrats && typeof s.settings.congrats === 'object' ? s.settings.congrats : {};
+  s.settings.saveTarget = Math.min(100, Math.max(0, num0(s.settings.saveTarget)));
+  s.onboarded = !!o.onboarded;
   return s;
 }
 function load() {
-  try { const r = localStorage.getItem(KEY); S = normalize(r ? JSON.parse(r) : null); } catch (e) { S = defState(); }
+  let r = null;
+  try { r = localStorage.getItem(KEY); S = normalize(r ? JSON.parse(r) : null); }
+  catch (e) { try { if (r) localStorage.setItem(KEY + '.corrupt', r); } catch (e2) { /* egal */ } S = defState(); }
 }
-function persistRaw() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* Speicher voll/gesperrt */ } }
+let warnedStore = false;
+function persistRaw() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { if (!warnedStore && window.toast) { warnedStore = true; toast('Speichern auf diesem Gerät fehlgeschlagen – bitte Backup exportieren (⚙︎)', { tone: 'warn', ms: 6000 }); } return false; }
+}
 function save() { S.updated = Date.now(); persistRaw(); sync.schedule(); }
+/* Änderungen aus einem anderen Tab übernehmen */
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { const n = normalize(JSON.parse(e.newValue)); if (n.updated >= S.updated) { S = n; if (window.App) App.rerender(); } } catch (er) { /* ignorieren */ }
+});
 
 /* ---------- Berechnungen ---------- */
 const catById = id => S.cats.find(c => c.id === id) || { id, name: 'Gelöscht', icon: '❔', color: '#8395c4', type: 'exp' };
@@ -125,7 +160,7 @@ function fv(pmt, rate, years, start = 0) {
   const g = Math.pow(1 + r, n);
   return start * g + pmt * (g - 1) / r;
 }
-function goalSaved(g) { return S.tx.filter(t => t.goal === g.id).reduce((a, t) => a + t.amt, 0); }
+function goalSaved(g) { return S.tx.filter(t => t.goal === g.id && t.type === 'exp' && t.cat === SAVE_CAT).reduce((a, t) => a + t.amt, 0); }
 function goalNeed(g) {
   const left = Math.max(0, g.target - goalSaved(g));
   const months = Math.max(1, monthsBetween(curYM(), g.date.slice(0, 7)));
@@ -150,7 +185,7 @@ function applyRecurring() {
       r.last = m; changed = true; m = addMonths(m, 1);
     }
   }
-  if (changed) save();
+  if (changed) persistRaw();
   return changed;
 }
 function fixedSummary() {
@@ -221,7 +256,7 @@ const sync = {
     if (c.session.expires_at - Date.now() < 60000) {
       const r = await fetch(c.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: c.session.refresh_token }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.access_token) throw new Error('Sitzung abgelaufen – bitte neu anmelden');
+      if (!r.ok || !j.access_token) { c.session = null; localStorage.setItem('finanz.sync', JSON.stringify(c)); this.set('off'); if (window.toast) toast('Sync-Sitzung abgelaufen – bitte in den Einstellungen neu anmelden', { tone: 'warn', ms: 6000 }); throw new Error('Sitzung abgelaufen – bitte neu anmelden'); }
       c.session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + j.expires_in * 1000, uid: j.user.id };
       localStorage.setItem('finanz.sync', JSON.stringify(c));
     }
@@ -254,6 +289,8 @@ const sync = {
     const c = this.cfg();
     if (!c || !c.session) return 'off';
     if (!navigator.onLine) { this.set('err'); return 'offline'; }
+    if (this._busy) { this._again = true; return 'busy'; }
+    this._busy = true;
     try {
       this.set('sync');
       const rem = await this.pull();
@@ -268,9 +305,12 @@ const sync = {
       this.set('ok');
       return res;
     } catch (e) {
-      this.set('err');
+      this.set(this.cfg() && this.cfg().session ? 'err' : 'off');
       if (!silent) throw e;
       return 'err';
+    } finally {
+      this._busy = false;
+      if (this._again) { this._again = false; this.schedule(); }
     }
   },
 };
