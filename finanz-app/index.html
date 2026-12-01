@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Finanzen</title>
+<meta name="theme-color" content="#05070f">
+<meta name="description" content="Persönliche Finanz-App: erfassen, kontrollieren, Vermögen aufbauen.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanzen">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="top-l">
+      <div class="logo">◈</div>
+      <div><div class="top-t" id="top-title">Übersicht</div><div class="top-s" id="top-sub"></div></div>
+    </div>
+    <div class="top-r">
+      <span id="syncdot" class="syncdot" title="Sync"></span>
+      <button class="iconbtn" data-act="settings" aria-label="Einstellungen">⚙︎</button>
+    </div>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <button class="fab" data-act="add" aria-label="Eintrag hinzufügen">+</button>
+  <nav class="nav" id="nav">
+    <button data-tab="overview"><i>◉</i><span>Übersicht</span></button>
+    <button data-tab="tx"><i>☰</i><span>Umsätze</span></button>
+    <button data-tab="budget"><i>◔</i><span>Budget</span></button>
+    <button data-tab="goals"><i>◎</i><span>Ziele</span></button>
+    <button data-tab="wealth"><i>▲</i><span>Vermögen</span></button>
+  </nav>
+</div>
+<div id="sheets"></div>
+<div id="toasts"></div>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views.js"></script>
+<script src="js/flows.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
