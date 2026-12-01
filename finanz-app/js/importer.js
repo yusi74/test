@@ -15,9 +15,12 @@ const KW = {
   lohn: ['lohn', 'salär', 'salaer', 'gehalt', 'lehrlingslohn', 'salary', 'payroll'],
   familie: ['mama', 'papa', 'mutter', 'vater', 'eltern', 'taschengeld', 'familie', 'oma', 'opa', 'grosi', 'götti'],
 };
+const WHOLE = new Set(['spar', 'bar', 'pub', 'css', 'sbb', 'tpg', 'bls', 'bvb', 'vbz', 'club', 'etf', 'avia', 'esso', 'salt', 'oma', 'opa', 'mama', 'papa', 'bolt', 'coop']);
 function kwMatch(desc, k) {
   const esc2 = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('(^|[^a-zäöüéèà0-9])' + esc2.trimEnd() + (k.endsWith(' ') ? '(?![a-zäöü])' : ''), 'i').test(desc);
+  // Kurze Stichwörter nur als ganzes Wort (sonst: 'spar' in Sparkasse, 'bar' in Bargeld)
+  const whole = k.endsWith(' ') || WHOLE.has(k);
+  return new RegExp('(^|[^a-zäöüéèà0-9])' + esc2.trimEnd() + (whole ? '(?![a-zäöüéèà])' : ''), 'i').test(desc);
 }
 function suggestCat(desc, type) {
   const learned = S.settings.learn[learnKey(desc)];
@@ -55,16 +58,20 @@ function parseCSV(text) {
 
 function parseDate(s) {
   s = String(s || '').trim(); let m;
-  if ((m = s.match(/(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
   if ((m = s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})\b/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(+m[2])}-${pad(+m[1])}`; }
   return null;
 }
 function parseMoney(s) {
-  s = String(s ?? '').trim().replace(/[−–]/g, '-').replace(/[^\d,.\-+]/g, '');
+  s = String(s ?? '').trim().replace(/[−–]/g, '-');
+  const neg = /^\(.*\)$/.test(s) || /\d\s*-$/.test(s);
+  s = s.replace(/[^\d,.\-+]/g, '');
   if (!s || !/\d/.test(s)) return NaN;
+  s = neg ? '-' + s.replace(/-/g, '') : s.replace(/(?!^)[-+]/g, '');
   const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
   if (lc >= 0 && ld >= 0) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-  else if (lc >= 0) s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  else if (lc >= 0) s = /,\d{1,2}$/.test(s) && s.split(',').length === 2 ? s.replace(',', '.') : s.replace(/,/g, '');
+  else if (ld >= 0 && s.split('.').length > 2) s = s.replace(/\./g, '');
   return parseFloat(s);
 }
 
@@ -72,8 +79,8 @@ function guessMapping(h) {
   const find = (...res) => { for (const re of res) { const x = h.find(n => re.test(n)); if (x) return x; } return ''; };
   return {
     date: find(/completed|abschlussdatum|booking|buchung/i, /date|datum/i),
-    amt: find(/^(amount|betrag|einzelbetrag|debit\/credit|umsatz)$/i, /einzelbetrag|amount|betrag/i),
-    debit: find(/^(belastung|debit)$/i), credit: find(/^(gutschrift|credit)$/i),
+    amt: find(/^(amount|betrag|einzelbetrag|umsatz)$/i, /einzelbetrag/i, /^(?!.*(debit|credit|belastung|gutschrift|original)).*(amount|betrag)/i),
+    debit: find(/^(belastung|debit|debit amount)$/i), credit: find(/^(gutschrift|credit|credit amount)$/i),
     desc: find(/^beschreibung1$/i, /^(description|beschreibung|merchant|text|subject|name|activity name|details)$/i, /beschreibung|description|text|merchant|name/i),
     flip: false,
   };
